@@ -63,8 +63,8 @@ async function backupToSheet(form, f) {
       signal: AbortSignal.timeout(4000),
       body: JSON.stringify({
         form,
-        firstname: f.name,
-        lastname: "",
+        firstname: (f.name || "").split(/\s+/)[0] || "",
+        lastname: (f.name || "").split(/\s+/).slice(1).join(" "),
         email: f.email,
         phone: f.phone,
         address: f.address,
@@ -275,7 +275,7 @@ exports.handler = async (event) => {
     if (p.form !== "residential" && p.form !== "gc") return json(400, { ok: false, error: "bad_form" });
     if (!f.name || (!f.email && !f.phone)) return json(400, { ok: false, error: "missing_required" });
 
-    await backupToSheet(p.form === "gc" ? "Contact GC" : `Website (${f.source || "contact"})`, f);
+    await backupToSheet(p.form === "gc" ? `Contact GC (${f.company || "no company"})` : `Website (${f.source || "contact"})`, f);
     const result = p.form === "gc" ? await handleGc(f) : await handleResidential(f, p.uploads);
     return json(200, { ok: true, ...result });
   } catch (err) {

@@ -46,6 +46,29 @@ async function saveToJobTread(o) {
 const SCRIPT_URL =
   process.env.SUB_INTAKE_SCRIPT_URL ||
   "https://script.google.com/a/macros/forthrightvt.com/s/AKfycbw9fruOiycnznikWunF1B6lLnKm8nNjcv7cnmTrV1LPi1BJvuaNsan1Elc1fMqIaPaH/exec";
+// Every lead also goes to the "Forthright Website Leads - Backup" sheet (fail-safe).
+const SHEET_WEBHOOK =
+  process.env.SHEET_WEBHOOK_URL ||
+  "https://script.google.com/macros/s/AKfycbzugtzFawSWelo3-uDHsYYrWfSPOrIlJxv09inPh-dmOBGhGVrAR3yH5dWrSsgbXJOFRg/exec";
+async function backupToSheet(o) {
+  try {
+    const parts = (o.contact_name || "").split(/\s+/);
+    await fetch(SHEET_WEBHOOK, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      redirect: "manual",
+      signal: AbortSignal.timeout(4000),
+      body: JSON.stringify({
+        form: `Subcontractor (${o.company_name})`,
+        firstname: parts[0] || "", lastname: parts.slice(1).join(" "),
+        email: o.email, phone: o.phone, address: o.town,
+        howHeard: o.referral_source, attribution: o.trades,
+      }),
+    });
+  } catch (err) {
+    console.error("sub-intake: sheet backup failed:", err.message);
+  }
+}
 const FIELDS = ["company_name", "contact_name", "phone", "email", "town", "years_in_business", "licensed", "license_number",
   "has_coi", "has_workers_comp", "crew_size", "availability", "trades", "other_trades", "referral_source", "notes"];
 
@@ -69,6 +92,8 @@ exports.handler = async (event) => {
   }
   if (guard.flagged) console.warn("[SPAM-FLAG]", "sub-intake", guard.reason, guard.ip);
   if (!out.company_name || !out.contact_name || !out.phone || !out.email) return json(400, { ok: false, error: "missing_required" });
+
+  await backupToSheet(out);
 
   // Best-effort copy to the Apps Script sheet (currently 404, see top).
   const sheetCopy = fetch(SCRIPT_URL, {
