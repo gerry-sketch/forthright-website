@@ -15,8 +15,8 @@ exports.handler = async (event) => {
     console.warn("[SPAM-REJECT]", "jobtread-form:" + (p.form || ""), guard.reason, guard.ip, JSON.stringify({
       name: p.name, email: p.email, phone: p.phone, address: p.address,
     }));
-    return { statusCode: 403, body: JSON.stringify({ ok: false, error: "verification_failed" }) };
+    return { statusCode: 403, body: JSON.stringify({ ok: false, error: "verification_failed", reason: guard.reason.split(":")[0] }) };
   }
   if (guard.flagged) console.warn("[SPAM-FLAG]", "jobtread-form:" + (p.form || ""), guard.reason, guard.ip);
-  return { statusCode: 200, body: JSON.stringify({ ok: true }) };
+  return { statusCode: 200, body: JSON.stringify({ ok: true, flag: guard.flagged ? guard.reason : "" }) };
 };

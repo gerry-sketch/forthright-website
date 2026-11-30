@@ -188,7 +188,7 @@ exports.handler = async (event) => {
       address: [p.address, p.city, p.state, p.zip].filter(Boolean).join(", "),
       note: (p.note || "").slice(0, 300),
     }));
-    return { statusCode: 403, body: JSON.stringify({ ok: false, error: "verification_failed" }) };
+    return { statusCode: 403, body: JSON.stringify({ ok: false, error: "verification_failed", reason: guard.reason.split(":")[0] }) };
   }
   if (guard.flagged) console.warn("[SPAM-FLAG]", guard.reason, guard.ip);
 
