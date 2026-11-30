@@ -7,6 +7,9 @@ const { checkSubmission } = require("../lib/spam-check");
 
 exports.handler = async (event) => {
   if (event.httpMethod !== "POST") return { statusCode: 405, body: "Method Not Allowed" };
+  if (event.headers && event.headers["x-fc-probe"]) {
+    return { statusCode: 200, body: JSON.stringify({ path: event.path, rawUrl: event.rawUrl || "" }) };
+  }
   let p;
   try { p = JSON.parse(event.body || "{}"); } catch { return { statusCode: 400, body: "Bad JSON" }; }
 

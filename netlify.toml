@@ -1,0 +1,14 @@
+# Lead-form rate limit (Nov 30, 2026). All lead forms post to /api/<function>,
+# which rewrites to the Netlify function. Netlify allows 2 code-based rules on
+# this plan and a window of at most 180 seconds. 12 requests per minute per
+# visitor IP covers a real customer (an estimate plus a retry or two, or a
+# photo upload step) with room to spare, and stops floods.
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/:splat"
+  status = 200
+  force = true
+  [redirects.rate_limit]
+    window_limit = 12
+    window_size = 60
+    aggregate_by = ["ip", "domain"]
