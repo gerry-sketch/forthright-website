@@ -307,9 +307,9 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <script src="main.js"></script>
 
   <script>
-    // Deployed Google Apps Script web app URL (Step 1 of the handoff).
-    // Replace the placeholder below with your https://script.google.com/macros/s/XXXXX/exec URL.
-    const SCRIPT_URL = 'https://script.google.com/a/macros/forthrightvt.com/s/AKfycbw9fruOiycnznikWunF1B6lLnKm8nNjcv7cnmTrV1LPi1BJvuaNsan1Elc1fMqIaPaH/exec';
+    // Submissions go to the sub-intake Netlify function (via the rate-limited
+    // /api route), which verifies the visitor and forwards to the Apps Script.
+    const SCRIPT_URL = '/api/sub-intake';
 
     document.getElementById('subForm').addEventListener('submit', async function(e) {
       e.preventDefault();
@@ -369,9 +369,11 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       }
 
       try {
+        const guard = window.fcGuard ? await window.fcGuard() : {};
         const r = await fetch(SCRIPT_URL, {
           method: 'POST',
-          body: JSON.stringify(payload)
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(Object.assign(payload, guard))
         });
 
         if (r.ok) {
@@ -389,5 +391,6 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     });
   </script>
 
+<script src="/fc-guard.js"></script>
 </body>
 </html>
