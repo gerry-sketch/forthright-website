@@ -11,18 +11,18 @@
 
   function addHoneypots() {
     document.querySelectorAll('form').forEach(function (f) {
-      if (f.querySelector('input[name="fc_hp_field"]')) return;
+      if (f.querySelector('input.fc-hp')) return;
       var w = document.createElement('div');
       w.setAttribute('aria-hidden', 'true');
       w.style.cssText = 'position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden;';
-      w.innerHTML = '<label>Leave this field empty<input type="text" name="fc_hp_field" tabindex="-1" autocomplete="off"></label>';
+      w.innerHTML = '<label>Leave this field empty<input type="text" class="fc-hp" tabindex="-1" autocomplete="off"></label>';
       f.appendChild(w);
     });
   }
 
   function honeypotValue() {
     var v = '';
-    document.querySelectorAll('input[name="fc_hp_field"]').forEach(function (i) { if (i.value) v = i.value; });
+    document.querySelectorAll('input.fc-hp').forEach(function (i) { if (i.value) v = i.value; });
     return v;
   }
 
@@ -69,4 +69,66 @@
       })();
     });
   };
+  // JobTread-embedded forms (homepage, /contact). JobTread's script listens
+  // for the form's submit event. This capture-phase listener runs first,
+  // holds the submit, verifies the visitor with /.netlify/functions/verify-human,
+  // then re-fires submit so JobTread sends the form exactly as before.
+  // Only an explicit 403 blocks. A network or server problem lets the form
+  // through, so a real lead is never lost to our own outage.
+  function jtVal(f, name) {
+    var el = f.querySelector('[name="' + name + '"]');
+    return el ? String(el.value || '').slice(0, 200) : '';
+  }
+  function showBlocked(f) {
+    var box = f.querySelector('.fc-blocked');
+    if (!box) {
+      box = document.createElement('div');
+      box.className = 'fc-blocked';
+      box.setAttribute('role', 'alert');
+      box.style.cssText = 'margin:12px 0 0;padding:12px 14px;border:1px solid #E24B4A;border-left:4px solid #E24B4A;background:#FDECEA;color:#8A1F1A;font-size:15px;line-height:1.5;text-align:left';
+      box.innerHTML = 'We couldn\'t send your request. Please call <a href="tel:8028481848" style="color:#8A1F1A;font-weight:600">802-848-1848</a> or email <a href="mailto:estimates@forthrightvt.com" style="color:#8A1F1A;font-weight:600">estimates@forthrightvt.com</a> and we\'ll take it from there.';
+      var btn = f.querySelector('[data-submit-button]');
+      (btn && btn.parentNode ? btn.parentNode : f).appendChild(box);
+    }
+    box.style.display = 'block';
+  }
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (!f || !f.matches || !f.matches('form[data-jobtread-web-form]')) return;
+    if (f.__fcPass) { f.__fcPass = false; return; }
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (f.__fcBusy) return;
+    f.__fcBusy = true;
+    var btn = f.querySelector('[data-submit-button]');
+    var orig = btn ? btn.innerHTML : '';
+    if (btn) { btn.innerHTML = 'Sending&hellip;'; btn.disabled = true; }
+    var old = f.querySelector('.fc-blocked'); if (old) old.style.display = 'none';
+    window.fcGuard().then(function (g) {
+      var lead = {
+        form: (f.dataset.key || '').slice(0, 8),
+        name: jtVal(f, 'contact.name'),
+        email: jtVal(f, 'contact.custom.22PWNRRPMVk4'),
+        phone: jtVal(f, 'contact.custom.22PWNRRPPj9m'),
+        address: jtVal(f, 'location.address')
+      };
+      return fetch('/.netlify/functions/verify-human', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.assign(lead, g))
+      });
+    }).then(function (r) { return r.status; }, function () { return 0; })
+    .then(function (status) {
+      f.__fcBusy = false;
+      if (btn) { btn.innerHTML = orig; btn.disabled = false; }
+      if (status === 403) {
+        showBlocked(f);
+        window.dataLayer = window.dataLayer || [];
+        window.dataLayer.push({ event: 'form_submit_error', form_id: 'jobtread_' + (f.dataset.key || '').slice(0, 8), status: 'verification_failed' });
+        return;
+      }
+      f.__fcPass = true;
+      f.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+  }, true);
 })();
