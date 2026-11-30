@@ -5,30 +5,18 @@
 // with a shared key (env SUB_INTAKE_KEY) that the script checks, so the
 // script can refuse anything that didn't come through this function.
 const { checkSubmission, stripGuardFields } = require("../lib/spam-check");
-const { pave, paveDroppingDeadFields, cameViaApi } = require("../lib/pave");
+const { pave, cameViaApi } = require("../lib/pave");
 
 // Nov 30, 2026: the Apps Script deployment behind this form returns 404 from
 // Google (deployment gone), so applications were failing before this change.
-// Each application is now saved as a Subcontractor in JobTread's Vendor
-// Directory, with Gerry and Hector notified. The Apps Script forward still
-// runs as a best-effort copy, so fixing SUB_INTAKE_SCRIPT_URL brings the
-// sheet back without code changes.
+// Each application now arrives in JobTread as an assigned message to Gerry
+// and Hector (organization-level comment). It is not created as a vendor
+// automatically: JobTread requires a "COI Expires" date on vendors, which an
+// applicant may not have, and a placeholder date would be false. The team adds
+// the vendor after vetting. The Apps Script forward still runs as a
+// best-effort copy, so fixing SUB_INTAKE_SCRIPT_URL brings the sheet back.
 const ORG_ID = "22PWNQm4MwfM";
 const NOTIFY_MEMBERSHIPS = ["22PWNQm4MwfN", "22PahBYQ54Yz"]; // Gerry, Hector
-const VF = {
-  EMAIL: "22PWNRRPc4mV", PHONE: "22PWNRRPfQs6", TYPE: "22PWNRRPikwf", TRADE: "22PWNRRPm2LU",
-  WORKERS_COMP: "22PbHpwbxsKt", NOTES: "22PbHkYYEnWx",
-  CONTACT_EMAIL: "22PWNRRPvazS", CONTACT_PHONE: "22PWNRRPwhgK",
-};
-// First matching form trade -> JobTread vendor Trade option (single value).
-const TRADE_MAP = [
-  [/shingle/i, "Asphalt Shingle Roofing"], [/epdm/i, "EPDM"], [/standing seam|roofing/i, "Roofing"],
-  [/siding/i, "Siding"], [/framing/i, "Framing, Siding, Walls"], [/deck/i, "Carpentry"],
-];
-function vendorTrade(trades) {
-  for (const [re, opt] of TRADE_MAP) if (re.test(trades)) return opt;
-  return trades ? "Other" : "";
-}
 
 async function saveToJobTread(o) {
   const details = [
@@ -40,45 +28,19 @@ async function saveToJobTread(o) {
     o.trades && `Trades: ${o.trades}`, o.other_trades && `Other trades: ${o.other_trades}`,
     o.referral_source && `Heard about us: ${o.referral_source}`, o.notes && `Notes: ${o.notes}`,
   ].filter(Boolean);
-
-  const cfv = Object.fromEntries(Object.entries({
-    [VF.EMAIL]: o.email, [VF.PHONE]: o.phone, [VF.TYPE]: "Subcontractor", [VF.TRADE]: vendorTrade(o.trades),
-    [VF.NOTES]: ("Website subcontractor application.\n" + details.join("\n")).slice(0, 4000),
-  }).filter(([, v]) => v));
-  if (o.has_workers_comp === "Yes") cfv[VF.WORKERS_COMP] = true;
-
-  const acct = await paveDroppingDeadFields((c) => ({
-    createAccount: {
-      $: { organizationId: ORG_ID, name: o.company_name, type: "vendor", suffixIfNecessary: true, ...(Object.keys(c).length && { customFieldValues: c }) },
-      createdAccount: { id: {} },
-    },
-  }), cfv, "sub-intake");
-  const accountId = acct.createAccount.createdAccount.id;
-
-  const ccfv = {};
-  if (o.email) ccfv[VF.CONTACT_EMAIL] = o.email;
-  if (o.phone) ccfv[VF.CONTACT_PHONE] = o.phone;
-  try {
-    await paveDroppingDeadFields((c) => ({
-      createContact: { $: { accountId, name: o.contact_name, ...(Object.keys(c).length && { customFieldValues: c }) }, createdContact: { id: {} } },
-    }), ccfv, "sub-intake");
-  } catch (err) { console.error("sub-intake: contact failed:", err.message); }
-
-  try {
-    await pave({
-      createComment: {
-        $: {
-          targetType: "account", targetId: accountId,
-          name: `New subcontractor application: ${o.company_name}`.slice(0, 128),
-          message: details.join("\n").slice(0, 4000),
-          assignees: NOTIFY_MEMBERSHIPS.map((membershipId) => ({ membershipId })),
-          isVisibleToCustomerRoles: false, isVisibleToVendorRoles: false,
-        },
-        createdComment: { id: {} },
+  const r = await pave({
+    createComment: {
+      $: {
+        targetType: "organization", targetId: ORG_ID,
+        name: `New subcontractor application: ${o.company_name}`.slice(0, 128),
+        message: ("Subcontractor application from forthrightvt.com/work-with-us.\n\n" + details.join("\n")).slice(0, 4000),
+        assignees: NOTIFY_MEMBERSHIPS.map((membershipId) => ({ membershipId })),
+        isVisibleToCustomerRoles: false, isVisibleToVendorRoles: false,
       },
-    });
-  } catch (err) { console.error("sub-intake: notify failed:", err.message); }
-  return accountId;
+      createdComment: { id: {} },
+    },
+  });
+  return r.createComment.createdComment.id;
 }
 
 const SCRIPT_URL =
@@ -118,9 +80,9 @@ exports.handler = async (event) => {
     .catch((err) => console.warn("sub-intake: Apps Script copy failed:", err.message));
 
   try {
-    const accountId = await saveToJobTread(out);
+    const commentId = await saveToJobTread(out);
     await sheetCopy;
-    return json(200, { ok: true, accountId });
+    return json(200, { ok: true, commentId });
   } catch (err) {
     console.error("sub-intake: JobTread save failed:", err.message, JSON.stringify(out));
     await sheetCopy;
