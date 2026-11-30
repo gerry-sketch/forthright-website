@@ -36,9 +36,7 @@ async function checkSubmission(p, headers) {
   }
 
   if (!data || !data.success) {
-    // TEMPORARY (Nov 30): a real browser was rejected here. Until the cause
-    // is confirmed, log and let the lead through instead of blocking.
-    return { accepted: true, flagged: true, reason: "turnstile_failed:" + ((data && data["error-codes"]) || []).join(","), ip };
+    return { accepted: false, reason: "turnstile_failed:" + ((data && data["error-codes"]) || []).join(","), ip };
   }
   if (data.hostname && !ALLOWED_HOSTS.includes(data.hostname)) {
     return { accepted: false, reason: "turnstile_bad_host:" + data.hostname, ip };

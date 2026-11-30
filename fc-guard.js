@@ -54,16 +54,33 @@
   // Resolves (never rejects) with the fields to merge into a submission.
   // Waits up to 10s for Turnstile to finish, then resets the widget because
   // tokens are single use (so a retry gets a fresh one).
+  // Waits up to 45s. If the token is not ready after 3s (slow phone, or
+  // Cloudflare wants a click), a short note appears next to the widget so the
+  // visitor knows to tap it. Resets after use so a retry gets a fresh token.
+  function setNote(show) {
+    var n = document.getElementById('fc-turnstile-note');
+    if (!n && show) {
+      n = document.createElement('div');
+      n.id = 'fc-turnstile-note';
+      n.style.cssText = 'position:fixed;right:12px;bottom:84px;z-index:10000;max-width:300px;padding:10px 12px;background:#1C1C1C;color:#fff;font:600 15px/1.4 Barlow,Arial,sans-serif;border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.25)';
+      n.textContent = 'One quick security check. If a box appears in the corner, tap it and your request will send.';
+      document.body.appendChild(n);
+    }
+    if (n) n.style.display = show ? 'block' : 'none';
+  }
   window.fcGuard = function () {
     return new Promise(function (resolve) {
       var start = Date.now();
       (function poll() {
         var token = '';
         try { if (window.turnstile && widgetId !== null) token = window.turnstile.getResponse(widgetId) || ''; } catch (e) {}
-        if (token || Date.now() - start > 10000) {
+        var waited = Date.now() - start;
+        if (token || waited > 45000) {
+          setNote(false);
           try { if (token) window.turnstile.reset(widgetId); } catch (e) {}
           resolve({ turnstileToken: token, fc_hp_field: honeypotValue(), fc_elapsed: Date.now() - loadedAt });
         } else {
+          if (waited > 3000) setNote(true);
           setTimeout(poll, 250);
         }
       })();
