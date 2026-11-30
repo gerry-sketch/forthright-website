@@ -665,7 +665,7 @@ function initPlaces(){
       var origText = btn.textContent;
       btn.textContent = 'Sending…'; btn.disabled = true;
 
-      (window.fcGuard?window.fcGuard():Promise.resolve({})).then(function(g){ return fetch('/.netlify/functions/instant-estimate', {
+      (window.fcGuard?window.fcGuard():Promise.resolve({})).then(function(g){ return fetch('/api/instant-estimate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(Object.assign(fieldsFromForm(formEl, addressFullId), g))

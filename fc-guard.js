@@ -86,66 +86,123 @@
       })();
     });
   };
-  // JobTread-embedded forms (homepage, /contact). JobTread's script listens
-  // for the form's submit event. This capture-phase listener runs first,
-  // holds the submit, verifies the visitor with /.netlify/functions/verify-human,
-  // then re-fires submit so JobTread sends the form exactly as before.
-  // Only an explicit 403 blocks. A network or server problem lets the form
-  // through, so a real lead is never lost to our own outage.
-  function jtVal(f, name) {
-    var el = f.querySelector('[name="' + name + '"]');
-    return el ? String(el.value || '').slice(0, 200) : '';
-  }
-  function showBlocked(f) {
+  // Homepage + /contact forms (data-fc-lead="residential" | "gc").
+  // These used to post straight to JobTread with a public key. They now post
+  // to /api/jt-web-lead, which verifies the visitor and creates the JobTread
+  // records server-side. Photos upload straight to JobTread storage using
+  // one-time upload URLs the function hands out after verification.
+  // On success the visitor goes to the form's data-success-url (thank-you
+  // page, which fires the conversion event) exactly as before.
+  function showFormMsg(f, html) {
     var box = f.querySelector('.fc-blocked');
     if (!box) {
       box = document.createElement('div');
       box.className = 'fc-blocked';
       box.setAttribute('role', 'alert');
       box.style.cssText = 'margin:12px 0 0;padding:12px 14px;border:1px solid #E24B4A;border-left:4px solid #E24B4A;background:#FDECEA;color:#8A1F1A;font-size:15px;line-height:1.5;text-align:left';
-      box.innerHTML = 'We couldn\'t send your request. Please call <a href="tel:8028481848" style="color:#8A1F1A;font-weight:600">802-848-1848</a> or email <a href="mailto:estimates@forthrightvt.com" style="color:#8A1F1A;font-weight:600">estimates@forthrightvt.com</a> and we\'ll take it from there.';
-      var btn = f.querySelector('[data-submit-button]');
+      var btn = f.querySelector('button[type="submit"],[data-submit-button]');
       (btn && btn.parentNode ? btn.parentNode : f).appendChild(box);
     }
+    box.innerHTML = html;
     box.style.display = 'block';
   }
-  document.addEventListener('submit', function (e) {
-    var f = e.target;
-    if (!f || !f.matches || !f.matches('form[data-jobtread-web-form]')) return;
-    if (f.__fcPass) { f.__fcPass = false; return; }
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    if (f.__fcBusy) return;
-    f.__fcBusy = true;
-    var btn = f.querySelector('[data-submit-button]');
-    var orig = btn ? btn.innerHTML : '';
-    if (btn) { btn.innerHTML = 'Sending&hellip;'; btn.disabled = true; }
-    var old = f.querySelector('.fc-blocked'); if (old) old.style.display = 'none';
-    window.fcGuard().then(function (g) {
-      var lead = {
-        form: (f.dataset.key || '').slice(0, 8),
-        name: jtVal(f, 'contact.name'),
-        email: jtVal(f, 'contact.custom.22PWNRRPMVk4'),
-        phone: jtVal(f, 'contact.custom.22PWNRRPPj9m'),
-        address: jtVal(f, 'location.address')
-      };
-      return fetch('/.netlify/functions/verify-human', {
+  var CONTACT_HTML = 'Please call <a href="tel:8028481848" style="color:#8A1F1A;font-weight:600">802-848-1848</a> or email <a href="mailto:estimates@forthrightvt.com" style="color:#8A1F1A;font-weight:600">estimates@forthrightvt.com</a> and we\'ll take it from there.';
+
+  function postLead(body) {
+    return window.fcGuard().then(function (g) {
+      return fetch('/api/jt-web-lead', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(Object.assign(lead, g))
+        body: JSON.stringify(Object.assign(body, g))
       });
-    }).then(function (r) { return r.status; }, function () { return 0; })
-    .then(function (status) {
-      f.__fcBusy = false;
-      if (btn) { btn.innerHTML = orig; btn.disabled = false; }
-      if (status === 403) {
-        showBlocked(f);
-        window.dataLayer = window.dataLayer || [];
-        window.dataLayer.push({ event: 'form_submit_error', form_id: 'jobtread_' + (f.dataset.key || '').slice(0, 8), status: 'verification_failed' });
+    });
+  }
+
+  function putFile(file, req, onProgress) {
+    return new Promise(function (resolve) {
+      try {
+        var x = new XMLHttpRequest();
+        x.open(req.method || 'PUT', req.url);
+        var h = req.headers || {};
+        for (var k in h) x.setRequestHeader(k, h[k]);
+        x.upload.onprogress = function (ev) { if (ev.total) onProgress(ev.loaded / ev.total); };
+        x.onloadend = function () { resolve(x.status >= 200 && x.status < 300); };
+        x.send(file);
+      } catch (e) { resolve(false); }
+    });
+  }
+
+  function uploadPhotos(files, setText) {
+    if (!files.length) return Promise.resolve({ ok: true, uploads: [] });
+    setText('Uploading photos&hellip;');
+    return postLead({ step: 'uploads', files: files.map(function (f) { return { name: f.name, size: f.size, type: f.type }; }) })
+      .then(function (r) {
+        if (r.status === 403) return { blocked: true };
+        if (!r.ok) return { ok: true, uploads: [], failed: files.length };
+        return r.json().then(function (d) {
+          var reqs = (d && d.uploads) || [];
+          var done = [], failed = 0, i = 0;
+          function next() {
+            if (i >= files.length) return Promise.resolve({ ok: true, uploads: done, failed: failed });
+            var file = files[i], req = reqs[i], idx = i++;
+            if (!req || !req.url) { failed++; return next(); }
+            return putFile(file, req, function (frac) {
+              setText('Uploading ' + Math.floor(((idx + frac) / files.length) * 100) + '%&hellip;');
+            }).then(function (ok) {
+              if (ok) done.push({ name: file.name, uploadRequestId: req.id }); else failed++;
+              return next();
+            });
+          }
+          return next();
+        });
+      }, function () { return { ok: true, uploads: [], failed: files.length }; });
+  }
+
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (!f || !f.matches || !f.matches('form[data-fc-lead]')) return;
+    e.preventDefault();
+    if (f.__fcBusy) return;
+    f.__fcBusy = true;
+    var btn = f.querySelector('button[type="submit"],[data-submit-button]');
+    var orig = btn ? btn.innerHTML : '';
+    function setText(t) { if (btn) btn.innerHTML = t; }
+    function reset() { f.__fcBusy = false; if (btn) { btn.innerHTML = orig; btn.disabled = false; } }
+    if (btn) btn.disabled = true;
+    setText('Sending&hellip;');
+    var old = f.querySelector('.fc-blocked'); if (old) old.style.display = 'none';
+
+    function v(n) { var el = f.querySelector('[name="' + n + '"]'); return el ? String(el.value || '') : ''; }
+    function radio(n) { var el = f.querySelector('[name="' + n + '"]:checked'); return el ? el.value : ''; }
+    function checks(n) { return [].map.call(f.querySelectorAll('[name="' + n + '"]:checked'), function (x) { return x.value; }).join(', '); }
+    var form = f.getAttribute('data-fc-lead');
+    var fields = {
+      name: v('contact.name'), email: v('contact.custom.22PWNRRPMVk4'), phone: v('contact.custom.22PWNRRPPj9m'),
+      address: v('location.address'), trade: radio('job.custom.22PbMPk2X4Uu'), details: v('job.custom.22PbMQCpVRmv'),
+      howHeard: v('account.custom.22PWNRRPJWZZ'), attribution: v('account.custom.22PbJMZYZU3t'),
+      company: v('account.custom.22PbFF37nkW3'), title: v('contact.title'),
+      scope: checks('account.custom.22PbFFQwGdxn'), bidDeadline: v('account.custom.22PbFFXR3NQM'),
+      description: v('account.custom.22PbFDfMUfzU'), source: f.getAttribute('data-fc-source') || ''
+    };
+    var fileInput = f.querySelector('input[type="file"]');
+    var files = fileInput && fileInput.files ? [].slice.call(fileInput.files, 0, 10) : [];
+
+    uploadPhotos(files, setText).then(function (up) {
+      if (up.blocked) return { status: 403 };
+      setText('Sending&hellip;');
+      return postLead({ step: 'submit', form: form, f: fields, uploads: up.uploads }).then(function (r) { return { status: r.status }; });
+    }).then(function (res) { return res; }, function () { return { status: 0 }; })
+    .then(function (res) {
+      window.dataLayer = window.dataLayer || [];
+      if (res.status === 200) {
+        var url = f.getAttribute('data-success-url');
+        setText('Sent');
+        if (url) { window.location.assign(url); } else { reset(); showFormMsg(f, 'Thanks, we got it. We\'ll be in touch within one business day.'); }
         return;
       }
-      f.__fcPass = true;
-      f.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      reset();
+      window.dataLayer.push({ event: 'form_submit_error', form_id: 'jt_' + form, status: res.status === 403 ? 'verification_failed' : (res.status || 'network_error') });
+      showFormMsg(f, 'We couldn\'t send your request. ' + CONTACT_HTML);
     });
   }, true);
 })();

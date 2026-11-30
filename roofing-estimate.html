@@ -962,7 +962,7 @@ async function submitForm(){
         note:estimateNote
   };
   try{
-    const jtRes = await fetch('/.netlify/functions/instant-estimate',{
+    const jtRes = await fetch('/api/instant-estimate',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify(Object.assign({},window.__jtPayload,await (window.fcGuard?window.fcGuard():Promise.resolve({}))))
@@ -1035,7 +1035,7 @@ function showEstSubmitError(){
       var b=this;b.textContent='Sending...';b.disabled=true;
       var ok=false;
       try{
-        var r=await fetch('/.netlify/functions/instant-estimate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({},window.__jtPayload,await (window.fcGuard?window.fcGuard():Promise.resolve({}))))});
+        var r=await fetch('/api/instant-estimate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({},window.__jtPayload,await (window.fcGuard?window.fcGuard():Promise.resolve({}))))});
         ok=r.ok;
       }catch(e){}
       if(ok){

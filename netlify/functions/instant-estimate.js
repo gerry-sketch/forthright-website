@@ -5,6 +5,7 @@
 // every form fill, with project answers mapped to job-level custom fields.
 
 const { checkSubmission, stripGuardFields } = require("../lib/spam-check");
+const { cameViaApi } = require("../lib/pave");
 
 const ORG_ID = "22PWNQm4MwfM";
 const PAVE_URL = "https://api.jobtread.com/pave";
@@ -171,6 +172,10 @@ async function paveDroppingDeadFields(buildQuery, fields) {
 exports.handler = async (event) => {
   if (event.httpMethod !== "POST") {
     return { statusCode: 405, body: "Method Not Allowed" };
+  }
+  // Only accept calls through the rate-limited /api/* route (netlify.toml).
+  if (!cameViaApi(event)) {
+    return { statusCode: 403, body: JSON.stringify({ ok: false, error: "use_api_route" }) };
   }
 
   let p;
