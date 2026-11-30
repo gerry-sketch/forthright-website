@@ -4,6 +4,8 @@
 // Per Carl (7/22, after JobTread's CRM recommendations): jobs are created on
 // every form fill, with project answers mapped to job-level custom fields.
 
+const { checkSubmission, stripGuardFields } = require("../lib/spam-check");
+
 const ORG_ID = "22PWNQm4MwfM";
 const PAVE_URL = "https://api.jobtread.com/pave";
 // Per Carl (8/4): every form fill also appends a row to the backup Google
@@ -173,6 +175,22 @@ exports.handler = async (event) => {
 
   let p;
   try { p = JSON.parse(event.body || "{}"); } catch { return { statusCode: 400, body: "Bad JSON" }; }
+
+  // Spam protection: runs before the sheet backup and before JobTread, so
+  // rejected submissions touch nothing. Rejects return 403, which every form
+  // treats as an error (shows phone + email, fires no conversion). The lead
+  // details are logged so a real person caught by mistake can be recovered.
+  const guard = await checkSubmission(p, event.headers);
+  stripGuardFields(p);
+  if (!guard.accepted) {
+    console.warn("[SPAM-REJECT]", guard.reason, guard.ip, JSON.stringify({
+      firstname: p.firstname, lastname: p.lastname, email: p.email, phone: p.phone,
+      address: [p.address, p.city, p.state, p.zip].filter(Boolean).join(", "),
+      note: (p.note || "").slice(0, 300),
+    }));
+    return { statusCode: 403, body: JSON.stringify({ ok: false, error: "verification_failed" }) };
+  }
+  if (guard.flagged) console.warn("[SPAM-FLAG]", guard.reason, guard.ip);
 
   const firstname = (p.firstname || "").trim();
   const lastname = (p.lastname || "").trim();

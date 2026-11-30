@@ -665,11 +665,11 @@ function initPlaces(){
       var origText = btn.textContent;
       btn.textContent = 'Sending…'; btn.disabled = true;
 
-            fetch('/.netlify/functions/instant-estimate', {
+      (window.fcGuard?window.fcGuard():Promise.resolve({})).then(function(g){ return fetch('/.netlify/functions/instant-estimate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(fieldsFromForm(formEl, addressFullId))
-      })
+        body: JSON.stringify(Object.assign(fieldsFromForm(formEl, addressFullId), g))
+      }); })
       .then(function(r){
         if(!r.ok){
           window.dataLayer = window.dataLayer || [];
@@ -710,6 +710,7 @@ function initPlaces(){
   wireForm('lpFormMobile', 'lpSuccessMobile', 'lp-m-addressFull');
 })();
 </script>
+<script src="/fc-guard.js"></script>
 </body>
 </html>
 
