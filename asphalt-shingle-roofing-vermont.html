@@ -116,6 +116,20 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 }
 </script>
 <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "VideoObject",
+  "name": "What We Look For During a Roof Inspection",
+  "description": "Quick rundown of what we are looking for to see if you need a replacement architectural shingle roof.",
+  "thumbnailUrl": "https://i.ytimg.com/vi/1l0UmnSQf5A/hqdefault.jpg",
+  "uploadDate": "2026-12-01",
+  "duration": "PT55S",
+  "embedUrl": "https://www.youtube-nocookie.com/embed/1l0UmnSQf5A",
+  "contentUrl": "https://www.youtube.com/shorts/1l0UmnSQf5A",
+  "publisher": {"@type":"Organization","name":"Forthright Construction","url":"https://forthrightvt.com"}
+}
+</script>
+<script type="application/ld+json">
 {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://forthrightvt.com/"},{"@type":"ListItem","position":2,"name":"Residential Roofing","item":"https://forthrightvt.com/residential-roofing-vermont"},{"@type":"ListItem","position":3,"name":"Asphalt Shingles","item":"https://forthrightvt.com/asphalt-shingle-roofing-vermont"}]}
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -123,6 +137,14 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 <link rel="stylesheet" href="styles.css">
 <style>
 .mobile-est-insert { display: none; }
+.fc-video { margin: 32px auto; max-width: 340px; }
+.fc-video-frame { position: relative; width: 100%; aspect-ratio: 9 / 16; background: #1C1C1C; border-radius: 12px; overflow: hidden; }
+.fc-video-btn { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; cursor: pointer; background: #1C1C1C; }
+.fc-video-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fc-video-play { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); width: 72px; height: 72px; border-radius: 50%; background: rgba(26,68,194,0.92); display: flex; align-items: center; justify-content: center; }
+.fc-video-play::after { content: ""; border-style: solid; border-width: 13px 0 13px 22px; border-color: transparent transparent transparent #fff; margin-left: 5px; }
+.fc-video-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.fc-video-cap { text-align: center; font-size: 16px; color: #4b5563; margin-top: 10px; }
 @media (max-width: 767px) {
   .mobile-est-insert { display: block; padding: 14px 16px; background: #fff; border-bottom: 1px solid #e5e7eb; text-align: center; }
 }
@@ -191,6 +213,32 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <li><strong>Step flashing</strong> at all wall intersections, <strong>pipe boots</strong> at penetrations, <strong>counter flashing</strong> at chimneys</li>
         <li><strong>Six stainless steel or hot-dipped galvanized fasteners per shingle</strong> on steep-pitch installations and at rakes</li>
       </ul>
+
+      <h2 class="sp-section-h2">Watch: What We Look For During a Roof Inspection</h2>
+      <div class="fc-video">
+        <div class="fc-video-frame">
+          <button type="button" class="fc-video-btn" data-vid="1l0UmnSQf5A" data-title="What We Look For During a Roof Inspection" aria-label="Play video: What We Look For During a Roof Inspection">
+            <img src="https://i.ytimg.com/vi/1l0UmnSQf5A/hqdefault.jpg" alt="" loading="lazy" width="480" height="360">
+            <span class="fc-video-play" aria-hidden="true"></span>
+          </button>
+        </div>
+        <p class="fc-video-cap">Tap to play. 55 seconds.</p>
+      </div>
+      <script>
+      document.querySelectorAll('.fc-video-btn').forEach(function(btn){
+        btn.addEventListener('click', function(){
+          var id = this.getAttribute('data-vid');
+          var f = document.createElement('iframe');
+          f.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&playsinline=1';
+          f.title = this.getAttribute('data-title');
+          f.allow = 'accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture';
+          f.allowFullscreen = true;
+          this.parentNode.replaceChild(f, this);
+          window.dataLayer = window.dataLayer || [];
+          window.dataLayer.push({event: 'video_play_click', video_id: id, page: location.pathname});
+        });
+      });
+      </script>
 
       <div class="ph-break">
         <img src="img-shingle-house.jpg" alt="Architectural shingle roof with dormers - Vermont residential" loading="lazy">
