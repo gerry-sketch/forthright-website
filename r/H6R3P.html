@@ -28,8 +28,7 @@ main.w{padding-top:28px;padding-bottom:48px;display:flex;flex-direction:column;g
 h1{margin:0 0 8px;font-size:36px;line-height:1.15}
 h2{margin:0 0 12px;font-size:26px;line-height:1.2}
 p{margin:0}
-.big{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;border-radius:8px;margin-top:18px}
-.three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.three{margin-top:18px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .three figure{margin:0}
 .three img{width:100%;aspect-ratio:1;object-fit:cover;display:block;border-radius:6px}
 figcaption{font-weight:600;margin-top:6px}
@@ -41,7 +40,7 @@ figcaption{font-weight:600;margin-top:6px}
 form,#sent{margin-top:16px}
 label{display:block;font-weight:600;margin-bottom:14px}
 label span{font-weight:400;color:#555}
-input{display:block;width:100%;min-height:48px;margin-top:4px;padding:0 14px;border:1px solid #AEB4BC;border-radius:6px;font:inherit;background:#fff}
+input{display:block;width:100%;min-height:48px;margin-top:4px;padding:0 14px;border:1px solid #AEB4BC;border-radius:6px;font:400 16px Outfit,Arial,sans-serif;background:#fff}
 button{width:100%;min-height:52px;border:0;border-radius:6px;background:#111;color:#fff;font:inherit;font-weight:600;cursor:pointer}
 #sent{display:none;font-weight:600}
 #sent:target{display:block}
@@ -57,10 +56,6 @@ footer.w{border-top:1px solid #D8DCE1;padding-top:20px;padding-bottom:48px}
 <section>
 <h1>Your roof</h1>
 <p>Here's your roof through the years, and what a new one might cost.</p>
-<img class="big" src="/r/img/h6r3p-2026.jpg" alt="Your home from the air, spring 2026">
-</section>
-<section>
-<h2>Through the years</h2>
 <div class="three">
 <figure><img src="/r/img/h6r3p-2004.jpg" alt="The roof from the air in 2004"><figcaption>2004</figcaption></figure>
 <figure><img src="/r/img/h6r3p-2018.jpg" alt="The roof from the air in 2018"><figcaption>2018</figcaption></figure>
@@ -86,7 +81,7 @@ footer.w{border-top:1px solid #D8DCE1;padding-top:20px;padding-bottom:48px}
 <input type="radio" name="job.custom.22PbMPk2X4Uu" value="Roofing" checked hidden>
 <label>Your name<input type="text" name="contact.name" autocomplete="name" required></label>
 <label>Email<input type="email" name="contact.custom.22PWNRRPMVk4" autocomplete="email" required></label>
-<label>Street address<input type="text" name="location.address" autocomplete="street-address" required></label>
+<label>Street address<input type="text" name="location.address" autocomplete="street-address" value="53 Kirby Road, South Burlington, VT" required></label>
 <label>Phone <span>(optional)</span><input type="tel" name="contact.custom.22PWNRRPPj9m" autocomplete="tel"></label>
 <button type="submit">Book my free roof check</button>
 </form>
